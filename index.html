@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>小侦探学数据：维度与指标</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans SC', sans-serif;
+        }
+        .draggable-item {
+            touch-action: none;
+            cursor: grab;
+        }
+        .draggable-item:active {
+            cursor: grabbing;
+        }
+        .drop-zone {
+            transition: background-color 0.3s ease, transform 0.3s ease;
+        }
+        .drop-zone.drag-over {
+            background-color: #e0f2fe; /* light blue */
+            transform: scale(1.02);
+        }
+        .correct-drop {
+            animation: pulse-green 0.5s;
+        }
+        .incorrect-drop {
+            animation: shake 0.5s;
+        }
+        @keyframes pulse-green {
+            0% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(74, 222, 128, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0); }
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            10%, 30%, 50%, 70%, 90% { transform: translateX(-5px); }
+            20%, 40%, 60%, 80% { transform: translateX(5px); }
+        }
+        .quiz-option:hover {
+            background-color: #f0f9ff;
+        }
+        .quiz-option.selected {
+            background-color: #dbeafe;
+            border-color: #3b82f6;
+        }
+        .quiz-option.correct {
+            background-color: #dcfce7;
+            border-color: #22c55e;
+        }
+        .quiz-option.incorrect {
+            background-color: #fee2e2;
+            border-color: #ef4444;
+        }
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 flex items-center justify-center min-h-screen p-4">
+
+    <div id="game-container" class="w-full max-w-4xl mx-auto bg-white rounded-2xl shadow-lg p-6 md:p-8 space-y-6">
+        
+        <!-- 欢迎界面 -->
+        <div id="welcome-screen">
+            <h1 class="text-3xl font-bold text-center text-slate-900">小侦探学数据 🕵️</h1>
+            <p class="text-center text-slate-600 mt-2">欢迎！准备好学习“维度”与“指标”了吗？</p>
+            
+            <div class="mt-8 p-6 bg-sky-50 border border-sky-200 rounded-lg">
+                <h2 class="text-xl font-semibold text-sky-800">任务简介</h2>
+                <p class="mt-2 text-sky-700">作为一名数据小侦探，你的任务是从一堆数据卡片中，准确区分出哪些是<strong class="font-bold">“维度”</strong>，哪些是<strong class="font-bold">“指标”</strong>。</p>
+            </div>
+
+            <div class="grid md:grid-cols-2 gap-6 mt-6 text-center">
+                <div class="p-4 bg-slate-100 rounded-lg">
+                    <h3 class="text-lg font-semibold">维度 (Dimension)</h3>
+                    <p class="mt-1 text-sm text-slate-600">是观察数据的<strong class="text-blue-600">角度</strong>或<strong class="text-blue-600">类别</strong>，通常是文本。比如：城市、产品名称、日期。</p>
+                </div>
+                <div class="p-4 bg-slate-100 rounded-lg">
+                    <h3 class="text-lg font-semibold">指标 (Metric)</h3>
+                    <p class="mt-1 text-sm text-slate-600">是可量化的<strong class="text-green-600">数值</strong>，用来衡量表现。比如：销售额、用户数、点击次数。</p>
+                </div>
+            </div>
+
+            <div class="mt-8 text-center">
+                <button id="start-game-btn" class="bg-blue-600 text-white font-bold py-3 px-8 rounded-full hover:bg-blue-700 transition-transform transform hover:scale-105 focus:outline-none focus:ring-4 focus:ring-blue-300">
+                    开始挑战
+                </button>
+            </div>
+        </div>
+
+        <!-- 游戏界面 -->
+        <div id="game-screen" class="hidden">
+            <h2 class="text-2xl font-bold text-center">第一关：数据分类</h2>
+            <p class="text-center text-slate-500 mt-1">请将下面的数据卡片拖拽到正确的分类框中。</p>
+            
+            <!-- 待分类卡片 -->
+            <div id="items-pool" class="mt-6 p-4 bg-slate-100 rounded-lg flex flex-wrap gap-4 justify-center min-h-[80px]">
+                <!-- JS动态生成 -->
+            </div>
+
+            <!-- 分类区域 -->
+            <div class="grid md:grid-cols-2 gap-6 mt-6">
+                <div id="dimension-zone" data-type="dimension" class="drop-zone bg-blue-50 border-2 border-dashed border-blue-300 rounded-lg p-4 min-h-[150px]">
+                    <h3 class="text-lg font-semibold text-center text-blue-800">维度 (角度/类别)</h3>
+                    <div id="dimension-items" class="mt-2 flex flex-wrap gap-2 justify-center"></div>
+                </div>
+                <div id="metric-zone" data-type="metric" class="drop-zone bg-green-50 border-2 border-dashed border-green-300 rounded-lg p-4 min-h-[150px]">
+                    <h3 class="text-lg font-semibold text-center text-green-800">指标 (可量化的数值)</h3>
+                    <div id="metric-items" class="mt-2 flex flex-wrap gap-2 justify-center"></div>
+                </div>
+            </div>
+            
+            <div id="game-feedback" class="mt-4 text-center font-semibold"></div>
+
+            <div class="mt-6 text-center">
+                <button id="start-quiz-btn" class="bg-green-600 text-white font-bold py-3 px-8 rounded-full hover:bg-green-700 transition-transform transform hover:scale-105 focus:outline-none focus:ring-4 focus:ring-green-300 hidden">
+                    进入终极测验
+                </button>
+            </div>
+        </div>
+
+        <!-- 测验界面 -->
+        <div id="quiz-screen" class="hidden">
+            <h2 class="text-2xl font-bold text-center">终极测验 🧐</h2>
+            <p class="text-center text-slate-500 mt-1">检验你学习成果的时候到了！</p>
+            
+            <div id="quiz-content" class="mt-6 space-y-6">
+                <!-- 问题 1 -->
+                <div class="quiz-question">
+                    <p class="font-semibold">1. 我们想要分析 "不同城市的销售额情况"。在这个分析中，"城市" 是什么？</p>
+                    <div class="quiz-options mt-2 space-y-2">
+                        <div class="quiz-option border p-3 rounded-lg cursor-pointer" data-question="1" data-answer="dimension">A. 维度</div>
+                        <div class="quiz-option border p-3 rounded-lg cursor-pointer" data-question="1" data-answer="metric">B. 指标</div>
+                    </div>
+                </div>
+                 <!-- 问题 2 -->
+                <div class="quiz-question">
+                    <p class="font-semibold">2. 下列哪一项是 "指标"？</p>
+                    <div class="quiz-options mt-2 space-y-2">
+                        <div class="quiz-option border p-3 rounded-lg cursor-pointer" data-question="2" data-answer="product_name">A. 产品名称</div>
+                        <div class="quiz-option border p-3 rounded-lg cursor-pointer" data-question="2" data-answer="page_views">B. 页面浏览量</div>
+                        <div class="quiz-option border p-3 rounded-lg cursor-pointer" data-question="2" data-answer="user_gender">C. 用户性别</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-8 text-center">
+                <button id="submit-quiz-btn" class="bg-blue-600 text-white font-bold py-3 px-8 rounded-full hover:bg-blue-700 transition-transform transform hover:scale-105 focus:outline-none focus:ring-4 focus:ring-blue-300">
+                    提交答案
+                </button>
+            </div>
+        </div>
+
+        <!-- 结果界面 -->
+        <div id="result-screen" class="hidden text-center">
+             <h2 id="result-title" class="text-3xl font-bold"></h2>
+             <p id="result-message" class="mt-2 text-lg text-slate-600"></p>
+             <div class="mt-8">
+                <button id="restart-btn" class="bg-slate-700 text-white font-bold py-3 px-8 rounded-full hover:bg-slate-800 transition-transform transform hover:scale-105 focus:outline-none focus:ring-4 focus:ring-slate-300">
+                    再玩一次
+                </button>
+             </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // 游戏数据
+            const gameItems = [
+                { id: 'item-1', name: '城市：北京', type: 'dimension' },
+                { id: 'item-2', name: '销售额：¥15,000', type: 'metric' },
+                { id: 'item-3', name: '产品类别：服装', type: 'dimension' },
+                { id: 'item-4', name: '用户数：320', type: 'metric' },
+                { id: 'item-5', name: '访问来源：搜索引擎', type: 'dimension' },
+                { id: 'item-6', name: '平均停留时长：5.2分钟', type: 'metric' },
+            ];
+
+            const correctAnswers = {
+                1: 'dimension',
+                2: 'page_views'
+            };
+            let userAnswers = {};
+
+            // DOM 元素
+            const welcomeScreen = document.getElementById('welcome-screen');
+            const gameScreen = document.getElementById('game-screen');
+            const quizScreen = document.getElementById('quiz-screen');
+            const resultScreen = document.getElementById('result-screen');
+
+            const startGameBtn = document.getElementById('start-game-btn');
+            const startQuizBtn = document.getElementById('start-quiz-btn');
+            const submitQuizBtn = document.getElementById('submit-quiz-btn');
+            const restartBtn = document.getElementById('restart-btn');
+
+            const itemsPool = document.getElementById('items-pool');
+            const dropZones = document.querySelectorAll('.drop-zone');
+            const gameFeedback = document.getElementById('game-feedback');
+            
+            let draggedItem = null;
+            let correctDrops = 0;
+
+            // 初始化游戏
+            function initGame() {
+                // 重置状态
+                correctDrops = 0;
+                userAnswers = {};
+                itemsPool.innerHTML = '';
+                document.getElementById('dimension-items').innerHTML = '';
+                document.getElementById('metric-items').innerHTML = '';
+                gameFeedback.textContent = '';
+                startQuizBtn.classList.add('hidden');
+                
+                // 清除测验样式
+                document.querySelectorAll('.quiz-option').forEach(opt => {
+                    opt.classList.remove('selected', 'correct', 'incorrect');
+                });
+
+                // 创建可拖拽项
+                gameItems.forEach(item => {
+                    const itemEl = document.createElement('div');
+                    itemEl.id = item.id;
+                    itemEl.textContent = item.name;
+                    itemEl.dataset.type = item.type;
+                    itemEl.className = 'draggable-item bg-white p-2 px-4 rounded-full shadow cursor-grab select-none border';
+                    itemEl.draggable = true;
+                    itemsPool.appendChild(itemEl);
+                });
+
+                addDragListeners();
+            }
+
+            function addDragListeners() {
+                const draggables = document.querySelectorAll('.draggable-item');
+                draggables.forEach(item => {
+                    item.addEventListener('dragstart', handleDragStart);
+                    item.addEventListener('dragend', handleDragEnd);
+                });
+            }
+
+            function handleDragStart(e) {
+                draggedItem = e.target;
+                setTimeout(() => {
+                    e.target.style.opacity = '0.5';
+                }, 0);
+            }
+
+            function handleDragEnd(e) {
+                draggedItem.style.opacity = '1';
+                draggedItem = null;
+            }
+
+            dropZones.forEach(zone => {
+                zone.addEventListener('dragover', handleDragOver);
+                zone.addEventListener('dragleave', handleDragLeave);
+                zone.addEventListener('drop', handleDrop);
+            });
+
+            function handleDragOver(e) {
+                e.preventDefault();
+                this.classList.add('drag-over');
+            }
+
+            function handleDragLeave() {
+                this.classList.remove('drag-over');
+            }
+
+            function handleDrop(e) {
+                e.preventDefault();
+                this.classList.remove('drag-over');
+                if (!draggedItem) return;
+
+                const dropZoneType = this.dataset.type;
+                const itemType = draggedItem.dataset.type;
+
+                if (dropZoneType === itemType) {
+                    this.querySelector('.flex').appendChild(draggedItem);
+                    draggedItem.draggable = false;
+                    draggedItem.style.cursor = 'default';
+                    this.classList.add('correct-drop');
+                    setTimeout(() => this.classList.remove('correct-drop'), 500);
+                    correctDrops++;
+                    gameFeedback.textContent = '正确！干得漂亮！👍';
+                    gameFeedback.className = 'mt-4 text-center font-semibold text-green-600';
+                } else {
+                    this.classList.add('incorrect-drop');
+                    setTimeout(() => this.classList.remove('incorrect-drop'), 500);
+                    gameFeedback.textContent = '噢，不对哦，再想想看！🤔';
+                    gameFeedback.className = 'mt-4 text-center font-semibold text-red-600';
+                }
+                
+                if (correctDrops === gameItems.length) {
+                    gameFeedback.textContent = '太棒了！你已完成所有分类！🎉';
+                    startQuizBtn.classList.remove('hidden');
+                }
+            }
+
+            // 测验逻辑
+            const quizOptions = document.querySelectorAll('.quiz-option');
+            quizOptions.forEach(option => {
+                option.addEventListener('click', () => {
+                    const question = option.dataset.question;
+                    const answer = option.dataset.answer;
+                    userAnswers[question] = answer;
+                    
+                    // 更新选中样式
+                    document.querySelectorAll(`.quiz-option[data-question="${question}"]`).forEach(opt => {
+                        opt.classList.remove('selected');
+                    });
+                    option.classList.add('selected');
+                });
+            });
+
+            function checkQuiz() {
+                let score = 0;
+                for (const question in correctAnswers) {
+                    const options = document.querySelectorAll(`.quiz-option[data-question="${question}"]`);
+                    options.forEach(option => {
+                        const isCorrect = option.dataset.answer === correctAnswers[question];
+                        const isSelected = option.dataset.answer === userAnswers[question];
+
+                        if (isCorrect) {
+                            option.classList.add('correct');
+                        }
+                        if (isSelected && !isCorrect) {
+                            option.classList.add('incorrect');
+                        }
+                    });
+                    if (userAnswers[question] === correctAnswers[question]) {
+                        score++;
+                    }
+                }
+                return score;
+            }
+
+            // 屏幕切换
+            startGameBtn.addEventListener('click', () => {
+                welcomeScreen.classList.add('hidden');
+                gameScreen.classList.remove('hidden');
+                initGame();
+            });
+
+            startQuizBtn.addEventListener('click', () => {
+                gameScreen.classList.add('hidden');
+                quizScreen.classList.remove('hidden');
+            });
+
+            submitQuizBtn.addEventListener('click', () => {
+                const score = checkQuiz();
+                const totalQuestions = Object.keys(correctAnswers).length;
+                
+                const resultTitle = document.getElementById('result-title');
+                const resultMessage = document.getElementById('result-message');
+                
+                if (score === totalQuestions) {
+                    resultTitle.textContent = '恭喜你，全部正确！🥳';
+                    resultMessage.textContent = '你已经完全掌握了维度和指标的概念，真是一位出色的数据侦探！';
+                    resultTitle.className = "text-3xl font-bold text-green-600";
+                } else {
+                    resultTitle.textContent = '还需努力哦！';
+                    resultMessage.textContent = `你答对了 ${totalQuestions} 题中的 ${score} 题。回顾一下，再试一次吧！`;
+                    resultTitle.className = "text-3xl font-bold text-amber-600";
+                }
+                
+                quizScreen.classList.add('hidden');
+                resultScreen.classList.remove('hidden');
+            });
+
+            restartBtn.addEventListener('click', () => {
+                resultScreen.classList.add('hidden');
+                welcomeScreen.classList.remove('hidden');
+            });
+
+        });
+    </script>
+</body>
+</html>
